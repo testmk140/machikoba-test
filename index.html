@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>町工場 図面管理テスト v2</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#111827;--muted:#6b7280;--line:#dfe3e8;--main:#111827;--ok:#166534;--warn:#92400e;--bad:#b91c1c}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit} button{touch-action:manipulation}
+.wrap{max-width:900px;margin:auto;min-height:100vh;padding-bottom:90px}
+header{position:sticky;top:0;z-index:10;background:#f4f5f7ee;backdrop-filter:blur(8px);padding:calc(12px + env(safe-area-inset-top)) 14px 12px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0 0 10px}.row{display:flex;gap:8px;align-items:center}
+.search{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.role{padding:11px;border:1px solid var(--line);border-radius:12px;background:#fff;min-width:110px}
+main{padding:14px}.notice{font-size:13px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:11px;border-radius:12px;margin-bottom:12px}
+.btn{border:0;border-radius:12px;padding:11px 14px;background:var(--main);color:white;font-weight:700}
+.btn.light{background:white;color:var(--ink);border:1px solid var(--line)}
+.btn.bad{background:var(--bad)}.toolbar{display:flex;gap:8px;overflow:auto;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:white;border:1px solid var(--line);border-radius:14px;padding:12px}.stat b{font-size:21px;display:block}.stat span{font-size:12px;color:var(--muted)}
+.filters{display:flex;gap:8px;margin-bottom:10px}.filters select{flex:1;padding:10px;border:1px solid var(--line);border-radius:11px;background:white}
+.list{display:grid;gap:10px}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:13px}
+.head{display:flex;justify-content:space-between;gap:10px}.code{font-size:12px;color:var(--muted)}.name{font-size:17px;font-weight:800}
+.badge{display:inline-block;font-size:12px;padding:4px 7px;border-radius:999px;background:#eef2ff;margin:6px 4px 0 0}.latest{background:#dcfce7;color:var(--ok)}.old{background:#f3f4f6;color:var(--muted)}.red{background:#fee2e2;color:var(--bad)}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}.meta div{background:#f9fafb;border-radius:10px;padding:8px;font-size:13px}.meta span{display:block;color:var(--muted);font-size:11px;margin-bottom:2px}
+.notes{white-space:pre-wrap;font-size:13px;margin-top:10px}.actions{display:flex;gap:8px;margin-top:10px}.actions button{flex:1;padding:9px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.panel{display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);padding:16px;overflow:auto}
+.panel.show{display:block}.sheet{background:white;border-radius:18px;max-width:650px;margin:20px auto;padding:16px}
+.sheet h2{margin:0 0 14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{margin-bottom:10px}.full{grid-column:1/-1}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px} input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:#fff} textarea{min-height:88px}
+.sheet-actions{display:flex;gap:8px;margin-top:12px;position:sticky;bottom:0;background:white;padding-top:10px}.sheet-actions button{flex:1}
+.hidden{display:none!important}.empty{text-align:center;color:var(--muted);padding:42px 20px}.small{font-size:12px;color:var(--muted)}
+.pinline{display:flex;gap:8px}.pinline input{flex:1}.filelink{display:inline-block;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink);font-size:13px}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;border:0;border-radius:50%;background:var(--main);color:white;font-size:30px;box-shadow:0 10px 25px #0004}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.full{grid-column:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>町工場 図面管理テスト v2</h1>
+  <div class="row">
+    <input id="search" class="search" placeholder="品番・商品名・得意先で検索">
+    <select id="role" class="role">
+      <option value="employee">従業員</option>
+      <option value="admin">管理者</option>
+    </select>
+  </div>
+</header>
+
+<main>
+  <div class="notice">初期PINは <b>2468</b>。テスト版なので、最初は機密性の低い図面で試してください。</div>
+  <div class="toolbar">
+    <button id="addTop" class="btn">＋ 図面登録</button>
+    <button id="backupBtn" class="btn light adminOnly">バックアップ</button>
+    <button id="restoreBtn" class="btn light adminOnly">読込み</button>
+    <input id="restoreFile" type="file" accept="application/json" class="hidden">
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="sTotal">0</b><span>登録図面</span></div>
+    <div class="stat"><b id="sLatest">0</b><span>最新版</span></div>
+    <div class="stat"><b id="sCustomer">0</b><span>得意先</span></div>
+  </div>
+  <div class="filters">
+    <select id="versionFilter"><option value="latest">最新版のみ</option><option value="all">旧版も表示</option></select>
+    <select id="customerFilter"><option value="">全得意先</option></select>
+  </div>
+  <div id="list" class="list"></div>
+</main>
+<button id="addFab" class="fab">＋</button>
+</div>
+
+<!-- 管理者PIN -->
+<div id="pinPanel" class="panel">
+  <div class="sheet">
+    <h2>管理者PIN</h2>
+    <p class="small">初期PINは 2468 です。</p>
+    <div class="pinline">
+      <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="PINを入力">
+      <button id="pinOk" class="btn">開く</button>
+    </div>
+    <p id="pinErr" class="small" style="color:#b91c1c"></p>
+    <div class="sheet-actions"><button id="pinCancel" class="btn light">閉じる</button></div>
+  </div>
+</div>
+
+<!-- 登録 -->
+<div id="editPanel" class="panel">
+  <div class="sheet">
+    <h2 id="editTitle">図面を登録</h2>
+    <input id="id" type="hidden">
+    <div class="grid">
+      <div class="field"><label>品番 *</label><input id="code"></div>
+      <div class="field"><label>商品名 *</label><input id="name"></div>
+      <div class="field"><label>得意先</label><input id="customer"></div>
+      <div class="field"><label>改訂番号</label><input id="revision" placeholder="Rev.2"></div>
+      <div class="field"><label>改訂日</label><input id="revisionDate" type="date"></div>
+      <div class="field"><label>寸法・材質</label><input id="spec"></div>
+      <div class="field adminOnly"><label>加工単価（円）</label><input id="price" type="number" inputmode="decimal"></div>
+      <div class="field adminOnly"><label>材料原価（円）</label><input id="material" type="number" inputmode="decimal"></div>
+      <div class="field adminOnly"><label>労務・その他原価（円）</label><input id="labor" type="number" inputmode="decimal"></div>
+      <div class="field full"><label>作業注意・メモ</label><textarea id="notes"></textarea></div>
+      <div class="field full"><label>写真またはPDF（テスト版は1ファイル、最大約1.5MB）</label><input id="attachment" type="file" accept="image/*,application/pdf"></div>
+      <div class="field full adminOnly"><label><input id="isLatest" type="checkbox" checked style="width:auto;margin-right:6px">この品番の最新版にする</label></div>
+    </div>
+    <div class="sheet-actions">
+      <button id="editCancel" class="btn light">閉じる</button>
+      <button id="save" class="btn">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var KEY='machikoba_v2_records', PINKEY='machikoba_v2_pin';
+  var role='employee', pending=null, memoryRecords=null;
+
+  function byId(id){return document.getElementById(id)}
+  function show(id){byId(id).classList.add('show')}
+  function hide(id){byId(id).classList.remove('show')}
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function uid(){return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9)}
+  function yen(v){var n=Number(v||0);return n.toLocaleString('ja-JP')+'円'}
+
+  function load(){
+    try{
+      var raw=localStorage.getItem(KEY);
+      if(raw) return JSON.parse(raw);
+    }catch(e){}
+    if(memoryRecords) return memoryRecords;
+    var now=new Date().toISOString();
+    memoryRecords=[
+      {id:uid(),code:'KP-101',name:'組み仕切り',customer:'サンプル商事',revision:'Rev.2',revisionDate:'2026-06-10',spec:'450×300 / Bフルート',price:42,material:20,labor:15,notes:'折り方向に注意。50枚ごとに結束。',isLatest:true,createdAt:now},
+      {id:uid(),code:'KP-101',name:'組み仕切り',customer:'サンプル商事',revision:'Rev.1',revisionDate:'2025-11-01',spec:'450×300 / Bフルート',price:38,material:18,labor:15,notes:'旧仕様。現在は使用禁止。',isLatest:false,createdAt:now},
+      {id:uid(),code:'PT-220',name:'ダンボールパット',customer:'テスト物流',revision:'初版',revisionDate:'2026-05-20',spec:'600×400 / Wフルート',price:65,material:36,labor:18,notes:'角潰れ確認。100枚梱包。',isLatest:true,createdAt:now}
+    ];
+    saveAll(memoryRecords);
+    return memoryRecords;
+  }
+  function saveAll(records){
+    memoryRecords=records;
+    try{localStorage.setItem(KEY,JSON.stringify(records));return true}catch(e){alert('保存容量を超えました。添付を小さくしてください。');return false}
+  }
+  function getPin(){try{return localStorage.getItem(PINKEY)||'2468'}catch(e){return '2468'}}
+
+  function setRoleUI(){
+    var showAdmin=role==='admin';
+    document.querySelectorAll('.adminOnly').forEach(function(el){el.classList.toggle('hidden',!showAdmin)});
+  }
+
+  function render(){
+    var all=load(), q=byId('search').value.trim().toLowerCase(), vf=byId('versionFilter').value, cf=byId('customerFilter').value;
+    var customers=Array.from(new Set(all.map(function(r){return r.customer}).filter(Boolean))).sort();
+    var current=cf;
+    byId('customerFilter').innerHTML='<option value="">全得意先</option>'+customers.map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+'</option>'}).join('');
+    if(customers.indexOf(current)>=0) byId('customerFilter').value=current;
+
+    var rows=all.filter(function(r){
+      var hay=[r.code,r.name,r.customer,r.revision,r.spec,r.notes].join(' ').toLowerCase();
+      return (!q||hay.indexOf(q)>=0) && (vf==='all'||r.isLatest) && (!cf||r.customer===cf);
+    });
+    rows.sort(function(a,b){return (b.isLatest-a.isLatest)||String(b.revisionDate||'').localeCompare(String(a.revisionDate||''))});
+
+    byId('sTotal').textContent=all.length;
+    byId('sLatest').textContent=all.filter(function(r){return r.isLatest}).length;
+    byId('sCustomer').textContent=customers.length;
+
+    if(!rows.length){byId('list').innerHTML='<div class="empty">該当する図面がありません</div>';setRoleUI();return}
+    byId('list').innerHTML=rows.map(function(r){
+      var cost=Number(r.material||0)+Number(r.labor||0), profit=Number(r.price||0)-cost;
+      var money=role==='admin'
+        ? '<div><span>加工単価</span>'+yen(r.price)+'</div><div><span>原価合計</span>'+yen(cost)+'</div><div><span>差額</span>'+yen(profit)+'</div>'
+        : '';
+      var file=r.attachmentData
+        ? '<a class="filelink" href="'+r.attachmentData+'" target="_blank">'+esc(r.attachmentName||'添付を開く')+'</a>'
+        : '';
+      return '<div class="card">'+
+        '<div class="head"><div><div class="code">'+esc(r.code)+'</div><div class="name">'+esc(r.name)+'</div></div><span class="badge '+(r.isLatest?'latest':'old')+'">'+(r.isLatest?'最新版':'旧版')+'</span></div>'+
+        '<div><span class="badge">'+esc(r.customer||'得意先未設定')+'</span><span class="badge">'+esc(r.revision||'改訂なし')+'</span>'+
+        ((role==='admin'&&Number(r.price||0)<cost)?'<span class="badge red">赤字警告</span>':'')+'</div>'+
+        '<div class="meta"><div><span>改訂日</span>'+esc(r.revisionDate||'—')+'</div><div><span>寸法・材質</span>'+esc(r.spec||'—')+'</div>'+money+'</div>'+
+        (r.notes?'<div class="notes">'+esc(r.notes)+'</div>':'')+file+
+        '<div class="actions"><button data-edit="'+r.id+'">編集</button>'+(role==='admin'?'<button data-delete="'+r.id+'">削除</button>':'')+'</div>'+
+      '</div>';
+    }).join('');
+    document.querySelectorAll('[data-edit]').forEach(function(b){b.onclick=function(){openEdit(b.getAttribute('data-edit'))}});
+    document.querySelectorAll('[data-delete]').forEach(function(b){b.onclick=function(){removeRecord(b.getAttribute('data-delete'))}});
+    setRoleUI();
+  }
+
+  function askAdmin(fn){
+    if(role==='admin'){fn();return}
+    pending=fn;byId('pin').value='';byId('pinErr').textContent='';show('pinPanel');
+  }
+  function openNew(){
+    ['id','code','name','customer','revision','spec','price','material','labor','notes'].forEach(function(id){byId(id).value=''});
+    byId('revisionDate').value=new Date().toISOString().slice(0,10);
+    byId('attachment').value='';byId('isLatest').checked=true;byId('editTitle').textContent='図面を登録';show('editPanel');
+  }
+  function openEdit(id){
+    var r=load().find(function(x){return x.id===id});if(!r)return;
+    ['id','code','name','customer','revision','revisionDate','spec','price','material','labor','notes'].forEach(function(k){byId(k).value=r[k]==null?'':r[k]});
+    byId('attachment').value='';byId('isLatest').checked=!!r.isLatest;byId('editTitle').textContent='図面を編集';show('editPanel');
+  }
+  function removeRecord(id){
+    if(!confirm('この図面を削除しますか？'))return;
+    saveAll(load().filter(function(r){return r.id!==id}));render();
+  }
+  function fileToDataURL(file){
+    return new Promise(function(resolve,reject){
+      if(!file){resolve(null);return}
+      if(file.size>1.5*1024*1024){reject(new Error('添付は1.5MB以下にしてください'));return}
+      var fr=new FileReader();fr.onload=function(){resolve(fr.result)};fr.onerror=function(){reject(new Error('ファイルを読めません'))};fr.readAsDataURL(file);
+    });
+  }
+  async function saveRecord(){
+    var code=byId('code').value.trim(), name=byId('name').value.trim();
+    if(!code||!name){alert('品番と商品名は必須です');return}
+    var records=load(), id=byId('id').value||uid(), old=records.find(function(r){return r.id===id});
+    var latest=byId('isLatest').checked;
+    if(latest){records.forEach(function(r){if(r.code===code&&r.id!==id)r.isLatest=false})}
+    var file=byId('attachment').files[0], data=null;
+    try{data=await fileToDataURL(file)}catch(e){alert(e.message);return}
+    var rec={
+      id:id,code:code,name:name,customer:byId('customer').value.trim(),revision:byId('revision').value.trim(),
+      revisionDate:byId('revisionDate').value,spec:byId('spec').value.trim(),price:Number(byId('price').value||0),
+      material:Number(byId('material').value||0),labor:Number(byId('labor').value||0),notes:byId('notes').value.trim(),
+      isLatest:latest,createdAt:old?old.createdAt:new Date().toISOString(),
+      attachmentData:data||(old&&old.attachmentData)||'',attachmentName:(file&&file.name)||(old&&old.attachmentName)||''
+    };
+    var idx=records.findIndex(function(r){return r.id===id});
+    if(idx>=0)records[idx]=rec;else records.push(rec);
+    if(saveAll(records)){hide('editPanel');render()}
+  }
+
+  function backup(){
+    var blob=new Blob([JSON.stringify({version:2,records:load()},null,2)],{type:'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='machikoba_backup_'+new Date().toISOString().slice(0,10)+'.json';a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
+  }
+  async function restore(file){
+    try{
+      var text=await file.text(), obj=JSON.parse(text);
+      if(!obj.records||!Array.isArray(obj.records))throw new Error('形式が違います');
+      if(confirm('現在のデータをバックアップ内容に置き換えますか？')){saveAll(obj.records);render()}
+    }catch(e){alert('読込み失敗: '+e.message)}
+  }
+
+  byId('role').onchange=function(){
+    if(this.value==='admin'){
+      pending=function(){role='admin';byId('role').value='admin';render()};
+      byId('role').value='employee';show('pinPanel');
+    }else{role='employee';render()}
+  };
+  byId('pinOk').onclick=function(){
+    if(byId('pin').value===getPin()){hide('pinPanel');var f=pending;pending=null;if(f)f()}
+    else byId('pinErr').textContent='PINが違います';
+  };
+  byId('pinCancel').onclick=function(){hide('pinPanel');pending=null;byId('role').value=role};
+  byId('addTop').onclick=function(){askAdmin(openNew)};byId('addFab').onclick=function(){askAdmin(openNew)};
+  byId('editCancel').onclick=function(){hide('editPanel')};byId('save').onclick=saveRecord;
+  byId('search').oninput=render;byId('versionFilter').onchange=render;byId('customerFilter').onchange=render;
+  byId('backupBtn').onclick=function(){askAdmin(backup)};
+  byId('restoreBtn').onclick=function(){askAdmin(function(){byId('restoreFile').click()})};
+  byId('restoreFile').onchange=function(){if(this.files[0])restore(this.files[0]);this.value=''};
+  window.addEventListener('click',function(e){if(e.target.classList.contains('panel'))hide(e.target.id)});
+  render();
+})();
+</script>
+</body>
+</html>
